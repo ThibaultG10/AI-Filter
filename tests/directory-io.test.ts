@@ -167,3 +167,17 @@ describe('CSV : import', () => {
     expect(r.errors[0]?.message).toContain('Trop d\'entrées');
   });
 });
+
+import { decodeDirectoryBytes } from '../src/core/directory-io';
+describe('décodage des fichiers d\'annuaire', () => {
+  const csv = 'terme;categorie;alias\nSociété Imaginaire;CLIENT;\n';
+  it('UTF-8', () => expect(decodeDirectoryBytes(new TextEncoder().encode(csv))).toBe(csv));
+  it('Windows-1252 (Excel)', () => {
+    const bytes = Uint8Array.from(Buffer.from(csv, 'latin1'));
+    expect(decodeDirectoryBytes(bytes)).toBe(csv);
+  });
+  it('UTF-16 avec BOM', () => {
+    const bytes = Uint8Array.from(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(csv, 'utf16le')]));
+    expect(decodeDirectoryBytes(bytes)).toBe(csv);
+  });
+});

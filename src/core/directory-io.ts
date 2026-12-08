@@ -239,3 +239,19 @@ export function importCsv(text: string): ImportResult {
   }
   return { entries, errors: [...errors, ...unterminated] };
 }
+
+/**
+ * Décode les octets d'un fichier d'annuaire en texte.
+ * Excel (« CSV séparateur point-virgule ») enregistre en Windows-1252 : lu en UTF-8, les accents
+ * deviennent « � » et les termes ne sont plus reconnus. On essaie donc, dans l'ordre :
+ * UTF-16 (marque BOM), UTF-8 strict, puis Windows-1252.
+ */
+export function decodeDirectoryBytes(bytes: Uint8Array): string {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}

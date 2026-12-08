@@ -1,3 +1,4 @@
+import { decodeDirectoryBytes } from '../core/directory-io';
 import { createDetectors } from '../core/detectors';
 import { decryptSession, encryptSession, MIN_PASSPHRASE_LENGTH } from '../core/session-crypto';
 import { TokenSession } from '../core/pseudonymize';
@@ -252,7 +253,7 @@ export function mount(root: HTMLElement, options: MountOptions = {}): AppModel {
   importFile.addEventListener('change', async () => {
     const file = importFile.files?.[0];
     if (!file) return;
-    const text = await file.text();
+    const text = decodeDirectoryBytes(new Uint8Array(await file.arrayBuffer()));
     const r = model.importDirectory(text, file.name);
     storage.saveDirectory(model.directory);
     renderDirectory();
