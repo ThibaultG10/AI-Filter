@@ -22,6 +22,17 @@ npm run build:single   # produces dist-single/filtre-ia.html
 npm run e2e            # end-to-end test in Chrome (after build:single)
 ```
 
+## Install as an app (PWA)
+
+The online version can be installed like an app, works offline afterwards, and needs **no installer and no administrator rights**:
+
+- **Chrome / Edge (computer)**: click the install icon at the right end of the address bar, or menu → *Install Filtre IA*.
+- **Android (Chrome)**: menu → *Install app* / *Add to home screen*.
+- **iPhone / iPad (Safari)**: Share → *Add to Home Screen*.
+- Firefox on computers does not offer installation, but the page still works offline after the first visit.
+
+A small service worker keeps the app's own files in the browser cache. It only serves files of the app (same origin, GET requests) and never touches what you type; this is checked by tests. A new version is picked up the next time you open the app. Settings and directory are stored per browser *and per address*: the installed app, the website and the single `filtre-ia.html` file do not share them (use the JSON export to move them).
+
 ## How it works
 
 1. **Paste** your text and click *Analyze*.
@@ -47,7 +58,7 @@ Keep the page open between sending and restoring: tokens live in memory. To keep
 | Keys and secrets | `api-key-sk`, `api-key-aws`, `api-key-github`, `api-key-slack`, `jwt`, `pem` | regex |
 | Internal URLs | `internal-url` | configured domains (disabled without a domain) |
 
-On top of that, a **directory** of forbidden terms (client names, people, projects, servers…) with optional aliases. Matching ignores case, accents and repeated whitespace, uses Unicode word boundaries, and the longest term wins. Import and export as JSON or CSV (`term;category;alias`, aliases separated by `|`; sample in `examples/annuaire.csv`).
+On top of that, a **directory** of forbidden terms (client names, people, projects, servers…) with optional aliases. Matching ignores case, accents and repeated whitespace, uses Unicode word boundaries, and the longest term wins. Import and export as JSON or CSV (`term;category;alias`, aliases separated by `|`; templates in `examples/` (see `examples/README.md`)).
 
 Engine usage (no DOM):
 
@@ -86,6 +97,7 @@ The interface is available in English and French (FR/EN selector; defaults to th
 
 ```
 src/core     pure engine, no DOM (reusable in a browser extension)
+src/pwa      service worker registration
 src/ui       interface (model.ts = logic without DOM, app.ts = rendering)
 src/config   texts (FR/EN) and defaults
 tests        unit and UI tests (Vitest, happy-dom)

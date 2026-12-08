@@ -2,7 +2,7 @@
 // CSP stricte avec empreintes SHA-256 (aucun 'unsafe-inline', aucun domaine autorisé).
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const sha256 = (s: string): string => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
@@ -34,6 +34,13 @@ export function inlineHtml(distDir: string): string {
   const css = read(linkMatch[1] ?? '').replace(/<\/(style)/gi, '<\\/$1');
 
   html = html.replace(linkMatch[0], () => '').replace(scriptMatch[0], () => '');
+  // Fichier unique : pas de manifeste ni de service worker (inutiles hors http) ; l'icône est incorporée.
+  html = html.replace(/<link\b[^>]*\brel="(?:manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '');
+  const iconPath = join(distDir, 'icon.svg');
+  if (existsSync(iconPath)) {
+    const icon = Buffer.from(readFileSync(iconPath)).toString('base64');
+    html = html.replace('</title>', () => `</title>\n    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${icon}">`);
+  }
   html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\s*/i, '');
   const csp = buildCsp(sha256(js), sha256(css));
   html = html.replace(

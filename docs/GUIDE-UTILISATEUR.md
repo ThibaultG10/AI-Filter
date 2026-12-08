@@ -6,6 +6,10 @@
 
 Double-cliquez sur `filtre-ia.html`. Il s'ouvre dans votre navigateur et fonctionne sans connexion. Rien n'est envoyé nulle part.
 
+## L'installer comme une application (facultatif)
+
+Sur la version en ligne : dans Chrome ou Edge, cliquez sur l'icône d'installation à droite de la barre d'adresse (ou menu → *Installer Filtre IA*). Sur Android : menu → *Installer l'application*. Sur iPhone/iPad (Safari) : Partager → *Sur l'écran d'accueil*. L'application s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne, sans droits d'administrateur. Annuaire et réglages restent dans le stockage propre à cette application : exportez-les en JSON pour les déplacer.
+
 ## Utiliser en 3 étapes
 
 **1. Votre texte.** Collez votre prompt, cliquez sur **Analyser**.

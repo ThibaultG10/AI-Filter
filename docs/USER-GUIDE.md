@@ -6,6 +6,10 @@
 
 Double-click `filtre-ia.html`. It opens in your browser and works offline. Nothing is sent anywhere. Use the **FR / EN** selector at the top right to change the language.
 
+## Install it like an app (optional)
+
+On the online version: in Chrome or Edge, click the install icon at the right of the address bar (or menu → *Install Filtre IA*). On Android: menu → *Install app*. On iPhone/iPad (Safari): Share → *Add to Home Screen*. The app then opens in its own window and works offline. No administrator rights needed. Your directory and settings stay in that app's own storage: export them as JSON to move them elsewhere.
+
 ## Use it in 3 steps
 
 **1. Your text.** Paste your prompt and click **Analyze**.

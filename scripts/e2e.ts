@@ -2,8 +2,11 @@
 // Vérifie le parcours complet ET qu'aucune requête réseau n'est tentée.
 // Usage : npm run build:single && npm run e2e   (CHROME_PATH pour choisir le navigateur)
 
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 
@@ -12,6 +15,38 @@ if (!existsSync(file)) throw new Error('Lancez d\'abord : npm run build:single')
 
 const candidates = [process.env['CHROME_PATH'], '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 const executablePath = candidates.find((p): p is string => !!p && existsSync(p));
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
+};
+
+/** Petit serveur statique sur dist/, pour tester la version « site web » (PWA). */
+function serveDist(): Promise<{ url: string; close: () => void; hits: string[] }> {
+  const root = resolve('dist');
+  const hits: string[] = [];
+  const server = createServer((req, res) => {
+    const pathname = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+    hits.push(pathname);
+    let file = resolve(join(root, pathname === '/' ? 'index.html' : pathname));
+    if (!file.startsWith(root + sep) && file !== root) file = '';
+    if (!file || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end('not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  return new Promise((done) => {
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      done({ url: `http://127.0.0.1:${port}/`, close: () => server.close(), hits });
+    });
+  });
+}
 
 const failures: string[] = [];
 const check = (ok: boolean, label: string): void => {
@@ -94,6 +129,54 @@ try {
   );
   await enPage.selectOption('#lang', 'fr');
   check((await enPage.textContent('#analyze')) === 'Analyser', 'changement de langue à chaud');
+
+  // Version « site web » (dist/) : installable et utilisable hors ligne grâce au service worker.
+  if (!existsSync(resolve('dist/sw.js'))) throw new Error('dist/sw.js absent : lancez npm run build:single');
+  const site = await serveDist();
+  try {
+    // Contexte persistant (non privé) : Chrome refuse toute installation en navigation privée.
+    const profile = mkdtempSync(join(tmpdir(), 'filtre-ia-e2e-'));
+    const pwa = await chromium.launchPersistentContext(profile, { locale: 'fr-FR', ...(executablePath ? { executablePath } : {}) });
+    const pwaProblems: string[] = [];
+    const pwaPage = await pwa.newPage();
+    pwaPage.on('console', (m) => m.type() === 'error' && pwaProblems.push(m.text()));
+    pwaPage.on('pageerror', (e) => pwaProblems.push(String(e)));
+    await pwa.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (e) => console.error('CSP violation: ' + e.violatedDirective));
+    });
+    await pwaPage.goto(site.url);
+    await pwaPage.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    check(true, 'service worker enregistré et actif');
+
+    const manifest = (await (await pwaPage.request.get(site.url + 'manifest.webmanifest')).json()) as { name: string; icons: unknown[] };
+    check(manifest.name === 'Filtre IA' && manifest.icons.length >= 3, 'manifeste lu avec ses icônes');
+    check((await pwaPage.locator('link[rel="manifest"]').count()) === 1, 'page liée au manifeste');
+
+    // Chrome lui-même juge si la page est installable (manifeste, icônes, service worker).
+    const cdp = await pwa.newCDPSession(pwaPage);
+    const installability = (await cdp.send('Page.getInstallabilityErrors')) as { installabilityErrors: { errorId: string }[] };
+    const errorIds = installability.installabilityErrors.map((e) => e.errorId);
+    check(errorIds.length === 0, `Chrome juge la page installable${errorIds.length ? ' (erreurs : ' + errorIds.join(', ') + ')' : ''}`);
+
+    const cached = await pwaPage.evaluate(async () => {
+      const [name] = await caches.keys();
+      return name ? (await (await caches.open(name)).keys()).length : 0;
+    });
+    check(cached >= 8, `${cached} fichiers mis en cache`);
+
+    await pwa.setOffline(true);
+    await pwaPage.reload();
+    check((await pwaPage.textContent('#analyze')) === 'Analyser', 'la page se recharge hors ligne');
+    await pwaPage.fill('#input', 'Hors ligne : jean@example.com et 06 12 34 56 78');
+    await pwaPage.click('#analyze');
+    await pwaPage.click('#validate');
+    check((await pwaPage.inputValue('#cleaned')) === 'Hors ligne : [EMAIL_1] et [TEL_1]', 'l\'outil fonctionne hors ligne');
+    check(pwaProblems.length === 0, `PWA : aucune erreur console ni violation CSP${pwaProblems.length ? ' : ' + pwaProblems.join(' | ') : ''}`);
+    await pwa.close();
+    rmSync(profile, { recursive: true, force: true });
+  } finally {
+    site.close();
+  }
 } finally {
   await browser.close();
 }

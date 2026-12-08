@@ -96,3 +96,13 @@
 - Un `npm audit` signalait 7 vulnérabilités, **toutes dans des outils de développement** (vitest, vite/esbuild, happy-dom, tinypool) : aucune n'est embarquée dans la page publiée (le fichier unique ne contient que notre code). Elles concernaient le serveur de développement et les tests, pas les utilisateurs.
 - Correctif : vitest 5, vite 8, happy-dom 21 → `npm audit` : 0 vulnérabilité. Conséquence : **Node ≥ 22.12 requis** (`engines`). `vite-node` n'existant plus avec vitest 5, les scripts (`demo`, `build:single`, `e2e`) passent par `tsx`. `vite.config.ts` importe `defineConfig` depuis `vitest/config`.
 - Sous Node 18 (sans cette mise à jour), WebCrypto n'est pas global : `tests/setup.ts` le branche pour les tests. Les navigateurs ne sont pas concernés.
+
+## Jalon 10 — Application installable (PWA)
+
+- **Choix** : une PWA plutôt qu'une application de bureau. Elle s'installe depuis le navigateur sans installateur ni droits d'administrateur (le frein principal en entreprise), fonctionne hors ligne, et réutilise le code à l'identique. Une application native (Tauri) ne se justifierait que pour un raccourci clavier global ou le traitement de fichiers Word/PDF, sur demande réelle.
+- **Service worker** (`scripts/pwa.ts`, généré au build dans `dist/sw.js`) : liste exacte des fichiers du build, cache nommé par empreinte du contenu (ancien cache supprimé à l'activation), `skipWaiting` + `clients.claim`. Il ne répond qu'aux GET de sa propre origine ; le seul `fetch` est la requête de l'application vers ses propres fichiers en cas d'absence du cache. Tests : aucune adresse externe, pas de XHR/WebSocket/stockage, garde d'origine avant tout `respondWith`.
+- **CSP** : ajout de `manifest-src 'self'` et `worker-src 'self'` ; `default-src` et `connect-src` restent à `'none'`.
+- **Enregistrement** en production seulement, en https ou localhost seulement. Le fichier unique (`file://`) n'a ni manifeste ni service worker : ses liens sont retirés au build et l'icône est incorporée en data URI.
+- **Vérifié dans Chrome** (`npm run e2e`) : service worker actif, manifeste lu, 11 fichiers en cache, **rechargement et utilisation complète hors ligne**, aucune violation CSP, et page jugée **installable par Chrome** (`Page.getInstallabilityErrors` vide, en contexte non privé).
+- **Limite assumée** : le stockage (annuaire, réglages) est propre à chaque origine : application installée, site et fichier local ne partagent rien. Une mise à jour s'applique à la réouverture suivante, sans notification.
+- Icône originale (bouclier et lignes masquées), PNG générés depuis les SVG.

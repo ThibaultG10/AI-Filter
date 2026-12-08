@@ -34,6 +34,17 @@ npm run e2e            # test de bout en bout dans Chrome (après build:single)
 
 Le cahier des charges complet est dans `CADRAGE.md`.
 
+## Installer comme une application (PWA)
+
+La version en ligne peut s'installer comme une application, fonctionne ensuite hors ligne, et ne demande **ni installateur ni droits d'administrateur** :
+
+- **Chrome / Edge (ordinateur)** : icône d'installation à droite de la barre d'adresse, ou menu → *Installer Filtre IA*.
+- **Android (Chrome)** : menu → *Installer l'application* / *Ajouter à l'écran d'accueil*.
+- **iPhone / iPad (Safari)** : Partager → *Sur l'écran d'accueil*.
+- Firefox sur ordinateur ne propose pas l'installation, mais la page fonctionne aussi hors ligne après la première visite.
+
+Un petit service worker garde les fichiers de l'application dans le cache du navigateur. Il ne sert que les fichiers de l'application (même origine, requêtes GET) et ne touche jamais à ce que vous saisissez ; des tests le vérifient. Une nouvelle version est prise en compte à la prochaine ouverture. Réglages et annuaire sont stockés par navigateur **et par adresse** : l'application installée, le site web et le fichier `filtre-ia.html` ne les partagent pas (utilisez l'export JSON pour les déplacer).
+
 ## Données détectées
 
 | Catégorie | Détecteur | Validation |
@@ -68,7 +79,7 @@ Chaque entrée a un **terme**, une **catégorie** (CLIENT, PERSONNE, PROJET, SER
 - Priorité : le plus long terme l'emporte ; l'annuaire l'emporte sur un détecteur en cas de chevauchement partiel ; un terme entièrement contenu dans une donnée détectée (ex. « dupont » dans un e-mail) laisse la donnée entière être masquée.
 - Import / export JSON et CSV (`src/core/directory-io.ts`). CSV : colonnes `terme;categorie;alias`, alias séparés par `|`, séparateur détecté automatiquement. Les lignes invalides sont signalées avec leur numéro, sans bloquer les autres.
 
-Exemple : `examples/annuaire.csv`.
+Modèles à remplir dans un tableur : `examples/annuaire-modele.csv` (français) et `examples/directory-template.csv` (anglais), avec mode d'emploi dans `examples/README.md`.
 
 ## Tester le projet
 
@@ -90,6 +101,7 @@ Licence MIT (voir `LICENSE`). Pour aider ou signaler une donnée non détectée 
 
 ```
 src/core     moteur pur, sans DOM (réutilisable dans l'extension V2)
+src/pwa      enregistrement du service worker
 src/ui       interface (model.ts = logique sans DOM, app.ts = rendu)
 src/config   textes et configuration par défaut
 tests        tests unitaires et d'interface (Vitest, happy-dom)
